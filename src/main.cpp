@@ -5,6 +5,9 @@
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
+    app.setApplicationName("Tern");
+    app.setApplicationVersion(TERN_VERSION);
+    app.setDesktopFileName("tern");
     applyLook(app);
     MainWindow w;
     w.show();

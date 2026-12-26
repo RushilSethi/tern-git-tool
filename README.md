@@ -3,6 +3,10 @@
 A small, native Git client (C++20, Qt 6 Widgets). It runs your installed `git`,
 so your configuration, hooks and credentials all apply.
 
+Website, downloads and guide: https://rushilsethi.github.io/tern-git-tool/
+
+![The Timeline in Tern](site/img/timeline.webp)
+
 ## Build
 
 macOS: `brew install qtbase cmake ninja`
@@ -45,3 +49,15 @@ Tern saves open editors before any Git action, so Git sees your latest text.
 | Enter | Stage or unstage the selected diff lines |
 | Ctrl+Shift+F | Search history |
 | Ctrl+S, Ctrl+W, F5 | Save, close tab, refresh |
+
+## Releasing
+
+Set the version in `CMakeLists.txt`, commit, then push a matching tag such as
+`v0.1.0`. GitHub builds and tests all three downloads and makes a draft release.
+Try the files, then publish the draft; the website picks it up by itself.
+The website is in `site/` and deploys when it changes on `main`.
+
+## Licence
+
+Tern is free software under the [GNU GPL, version 3](LICENSE). Qt is used under
+the GNU LGPL, version 3.

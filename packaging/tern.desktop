@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tern
+GenericName=Git client
+Comment=A small Git client that lets you go back
+Exec=tern %f
+Icon=tern
+Terminal=false
+Categories=Development;RevisionControl;

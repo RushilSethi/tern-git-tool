@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tern guide</title>
+<meta name="description" content="How to use Tern: open a project, go back with the Timeline, commit, merge, and keyboard shortcuts.">
+<meta property="og:title" content="Tern guide">
+<meta property="og:description" content="How to use Tern: open a project, go back with the Timeline, commit, merge, and keyboard shortcuts.">
+<meta property="og:image" content="https://rushilsethi.github.io/tern-git-tool/img/timeline.webp">
+<meta name="theme-color" content="#1e1f22">
+<link rel="icon" type="image/svg+xml" href="img/tern.svg">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="name" href="./"><img src="img/tern.svg" alt="" width="34" height="34">Tern</a><a href="download.html">Download</a><a href="guide.html" aria-current=page>Guide</a><a href="https://github.com/RushilSethi/tern-git-tool">Source</a></header>
+<main>
+<section class="text">
+<h1>Guide</h1>
+<p class="lead">The essentials. The Help page inside Tern (press F1) covers everything else.</p>
+<h2 id="start">Open a project</h2>
+<p>Click <b>Open…</b> and choose a folder that already uses Git. Views are on the left: Files, Changes, History and Timeline. The branch is at the top, and your file is in the middle.</p>
+<h2 id="back">Go back after a bad edit</h2>
+<ol><li>Open <b>Timeline</b> and click the moment you want.</li><li>Check the list of files that have changed since then.</li><li>Click <b>Go back to here</b>. To return just one file, open it from the list and click <b>Bring this file back</b>.</li></ol>
+<p>Changed your mind? Click <b>Undo</b>. The state you left is also on the Timeline.</p>
+<p>Before something risky, click <b>Save point</b> to mark the moment yourself. Tern keeps those until you delete them. Automatic ones go after 14 days, or beyond the newest 300.</p>
+<h3>What the Timeline leaves out</h3>
+<ul><li>Files that Git ignores, such as <code>.env</code> or build output</li><li>Steps made while Tern is closed. It saves the state it finds when you reopen it.</li><li>Automatic saves while a changed file is over 20 MB, or the changes add up to over 100 MB</li></ul>
+<p>The Timeline lives in your project folder on your computer. It is not a backup.</p>
+<h2 id="commit">Commit your work</h2>
+<p>Under <b>Changes</b>, stage whole files, single hunks or selected lines. Write a message and click <b>Commit</b>. A commit is finished work for your branch. A save point is a private moment you may want to return to.</p>
+<h2 id="merge">Resolve a merge</h2>
+<p>Open a conflicted file from <b>Changes</b>. Click <b>Auto merge</b> to take every change that doesn’t conflict. For the rest, use the arrows to take a side, or type in the middle pane. Then click <b>Finish merge</b>.</p>
+<h2 id="ai">Can AI tools see my save points?</h2>
+<p>Not usually. Plain <code>git log</code> doesn’t show them, but <code>git log --all</code> does, and any program that can read your project folder could open them. Keep passwords and keys in files Git ignores.</p>
+<h2 id="keys">Keyboard shortcuts</h2>
+<p>On a Mac, use Cmd instead of Ctrl.</p>
+<table><tr><td>Make a save point</td><td><kbd>Ctrl+Shift+S</kbd></td></tr><tr><td>Go to a file</td><td><kbd>Ctrl+P</kbd></td></tr><tr><td>All commands and branches</td><td><kbd>Ctrl+Shift+P</kbd></td></tr><tr><td>Files, Changes, History, Timeline</td><td><kbd>Ctrl+1 to Ctrl+4</kbd></td></tr><tr><td>Next or previous change</td><td><kbd>F7, Shift+F7</kbd></td></tr><tr><td>Stage or unstage the selected lines</td><td><kbd>Enter</kbd></td></tr><tr><td>Commit</td><td><kbd>Ctrl+Enter</kbd></td></tr><tr><td>Search history</td><td><kbd>Ctrl+Shift+F</kbd></td></tr><tr><td>Help</td><td><kbd>F1</kbd></td></tr></table>
+</section>
+</main>
+<footer><span>Free and open source, under GPL-3.0</span><a href="privacy.html">Privacy and licence</a><a href="https://github.com/RushilSethi/tern-git-tool/issues">Report a problem</a></footer>
+</body>
+</html>

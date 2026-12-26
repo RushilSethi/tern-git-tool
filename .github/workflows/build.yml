@@ -1,0 +1,90 @@
+# Builds and tests Tern on all three systems. Pushing a tag such as v0.1.0 also
+# prepares a draft release with the downloads; publish it from the Releases page.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["site/**", "**.md"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    # The oldest supported Debian, which is also what Chromebooks run, so the
+    # package installs on newer Debian and Ubuntu versions too.
+    container: debian:12
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends build-essential cmake ninja-build qt6-base-dev git file dpkg-dev ca-certificates
+      - uses: actions/checkout@v7
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+      - run: cmake --build build
+      - run: ctest --test-dir build -j 4 --output-on-failure
+      - run: cd build && cpack -G DEB && mv tern*.deb ../Tern-linux-amd64.deb
+      - name: Install it and check that it starts
+        run: |
+          apt-get install -y ./Tern-linux-amd64.deb
+          code=0; QT_QPA_PLATFORM=offscreen timeout 5 tern || code=$?
+          test $code -eq 124
+      - uses: actions/upload-artifact@v7
+        with: { name: linux, path: Tern-linux-amd64.deb, if-no-files-found: error }
+
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jurplel/install-qt-action@v4
+        with: { version: 6.8.3, cache: true }
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+      - run: cmake --build build -j 4
+      - run: ctest --test-dir build -j 3 --output-on-failure
+      - run: packaging/mac.sh build/Tern.app Tern-mac.dmg
+      - uses: actions/upload-artifact@v7
+        with: { name: mac, path: Tern-mac.dmg, if-no-files-found: error }
+
+  windows:
+    runs-on: windows-2022
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jurplel/install-qt-action@v4
+        with: { version: 6.8.3, arch: win64_msvc2022_64, cache: true }
+      - run: cmake -S . -B build -A x64
+      - run: cmake --build build --config Release -j 4
+      - run: ctest --test-dir build -C Release -j 4 --output-on-failure
+      - name: Package
+        run: |
+          New-Item -ItemType Directory Tern | Out-Null
+          Copy-Item build/Release/Tern.exe, LICENSE Tern/
+          windeployqt --release --no-translations --no-system-d3d-compiler --no-opengl-sw --no-compiler-runtime Tern/Tern.exe
+          if ($LASTEXITCODE) { exit 1 }
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" | Select-Object -Last 1
+          Copy-Item "$crt/*.dll" Tern/
+          Compress-Archive Tern Tern-windows-x64.zip
+      - name: Check that it starts
+        run: |
+          $env:PATH = "$env:SystemRoot/System32;$env:ProgramFiles/Git/cmd"
+          $p = Start-Process Tern/Tern.exe -PassThru
+          Start-Sleep 5
+          if ($p.HasExited) { throw "Tern stopped with code $($p.ExitCode)" }
+          $p.Kill()
+      - uses: actions/upload-artifact@v7
+        with: { name: windows, path: Tern-windows-x64.zip, if-no-files-found: error }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, mac, windows]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { merge-multiple: true }
+      - run: sha256sum Tern-* > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - run: gh release create "$TAG" Tern-* SHA256SUMS.txt --draft --generate-notes --title "Tern ${TAG#v}"
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

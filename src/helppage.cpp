@@ -141,6 +141,12 @@ HelpPage::HelpPage(const QList<std::pair<QString, QString>> &shortcuts, QWidget 
     QString rows;
     for (const auto &[what, keys] : shortcuts)
         rows += "<tr><td>" + what.toHtmlEscaped() + "</td><td><b>" + keys.toHtmlEscaped() + "</b></td></tr>";
+    m_topics.append({"About Tern", QString(R"(
+<p>Tern %1, a small Git client that lets you go back.</p>
+<p>Tern is free software under the <b>GNU General Public License, version 3</b>. You may use, study, share and change it. If you share a changed version, share its source under the same licence. It comes with no warranty.</p>
+<p>Source code and new versions: <code>github.com/RushilSethi/tern-git-tool</code></p>
+<p>Tern has no accounts and collects nothing. It only goes online when Git does, such as when you fetch or push.</p>
+<p>Built with Qt %2, used under the GNU LGPL, version 3.</p>)").arg(TERN_VERSION, qVersion())});
     m_topics.append({"Keyboard shortcuts", "<table cellpadding='6' cellspacing='0'>" + rows + "</table>"});
 
     auto *v = new QVBoxLayout(this);

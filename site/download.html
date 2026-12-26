@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Download Tern</title>
+<meta name="description" content="Download Tern for Windows, Linux, Chromebook or Mac, with install steps and system requirements.">
+<meta property="og:title" content="Download Tern">
+<meta property="og:description" content="Download Tern for Windows, Linux, Chromebook or Mac, with install steps and system requirements.">
+<meta property="og:image" content="https://rushilsethi.github.io/tern-git-tool/img/timeline.webp">
+<meta name="theme-color" content="#1e1f22">
+<link rel="icon" type="image/svg+xml" href="img/tern.svg">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="name" href="./"><img src="img/tern.svg" alt="" width="34" height="34">Tern</a><a href="download.html" aria-current=page>Download</a><a href="guide.html">Guide</a><a href="https://github.com/RushilSethi/tern-git-tool">Source</a></header>
+<main>
+<section class="text">
+<h1>Download Tern</h1>
+<p class="lead">You also need <a href="https://git-scm.com/downloads">Git</a>, version 2.23 or newer.</p>
+<p class="status" id="status" role="status">All versions are on the <a href="https://github.com/RushilSethi/tern-git-tool/releases">releases page</a>.</p>
+<ul class="get" id="get">
+<li data-os="windows" data-file="Tern-windows-x64.zip"><div><h2>Windows</h2><p>Windows 10 (1809) or newer, 64-bit</p></div><a class="button" href="https://github.com/RushilSethi/tern-git-tool/releases">Get it for Windows</a></li>
+<li data-os="linux" data-file="Tern-linux-amd64.deb"><div><h2>Linux and Chromebook</h2><p>Debian 12, Ubuntu 24.04 or newer, 64-bit Intel or AMD</p></div><a class="button" href="https://github.com/RushilSethi/tern-git-tool/releases">Get it for Linux</a></li>
+<li data-os="mac" data-file="Tern-mac.dmg"><div><h2>Mac</h2><p>macOS 12 or newer, Apple silicon or Intel</p></div><a class="button" href="https://github.com/RushilSethi/tern-git-tool/releases">Get it for Mac</a></li>
+</ul>
+<h2 id="windows">Installing on Windows</h2>
+<ol><li>Unzip the download and move the <b>Tern</b> folder wherever you keep apps.</li><li>Open <b>Tern.exe</b> inside it.</li><li>Tern isn’t signed with a paid certificate, so Windows may warn you the first time. Choose <b>More info</b>, then <b>Run anyway</b>.</li></ol>
+<h2 id="linux">Installing on Linux</h2>
+<p>In the folder with the download, run:</p>
+<pre><code>sudo apt install ./Tern-linux-amd64.deb</code></pre>
+<p>Then open Tern from your apps, or type <code>tern</code> in a terminal.</p>
+<h3>On a Chromebook</h3>
+<p>Turn on the Linux development environment in Settings. Move the download into <b>Linux files</b>, then run the command above in the Terminal app. This package is for Intel and AMD Chromebooks, not ARM ones.</p>
+<h2 id="mac">Installing on a Mac</h2>
+<ol><li>Open the disk image and drag <b>Tern</b> to <b>Applications</b>.</li><li>Open Tern. It isn’t signed with a paid Apple certificate, so macOS stops it the first time.</li><li>Go to <b>System Settings</b>, then <b>Privacy &amp; Security</b>, and choose <b>Open Anyway</b>. On macOS 14 or older, you can right-click Tern and choose <b>Open</b> instead.</li></ol>
+<h2 id="check">Checking a download</h2>
+<p>Each release includes <code>SHA256SUMS.txt</code>. Compare it with the result of <code>shasum -a 256</code> on Mac, <code>sha256sum</code> on Linux, or <code>Get-FileHash</code> in PowerShell.</p>
+<h2 id="build">Building it yourself</h2>
+<p>You need CMake, a C++20 compiler and Qt 6.4 or newer. The steps are in the <a href="https://github.com/RushilSethi/tern-git-tool#build">README</a>.</p>
+</section>
+</main>
+<footer><span>Free and open source, under GPL-3.0</span><a href="privacy.html">Privacy and licence</a><a href="https://github.com/RushilSethi/tern-git-tool/issues">Report a problem</a></footer>
+<script>
+{
+const ua = navigator.userAgent, rows = [...document.querySelectorAll('#get li')], status = document.getElementById('status');
+const phone = /Android|iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+const os = phone ? '' : /Windows/.test(ua) ? 'windows' : /Mac/.test(ua) ? 'mac' : /Linux|CrOS/.test(ua) ? 'linux' : '';
+const mine = rows.find(r => r.dataset.os === os);
+if (mine) { mine.classList.add('mine'); mine.parentNode.prepend(mine); }
+fetch('https://api.github.com/repos/RushilSethi/tern-git-tool/releases/latest').then(async r => {
+  if (r.status === 404) { status.innerHTML = 'The first release isn’t out yet. Until then, you can <a href="#build">build Tern yourself</a>.'; for (const row of rows) row.querySelector('a').remove(); return; }
+  if (!r.ok) return;
+  const release = await r.json();
+  for (const row of rows) {
+    const file = release.assets.find(a => a.name === row.dataset.file);
+    if (!file) continue;
+    row.querySelector('a').href = file.browser_download_url;
+    row.querySelector('p').append(', ' + Math.max(1, Math.round(file.size / 1e6)) + ' MB');
+  }
+  status.textContent = 'Latest version: ' + release.tag_name.replace(/^v/, '') + ', released ' + new Date(release.published_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+}).catch(() => {});
+}
+</script>
+</body>
+</html>
