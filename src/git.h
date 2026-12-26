@@ -32,6 +32,9 @@ public:
 
     using Callback = std::function<void(const GitResult &)>;
     QProcess *start(const QStringList &args, Callback done, const QByteArray &input = {});
+    // For anything that can go away first, such as a tab: once `owner` is
+    // deleted, the command is stopped and `done` is never called.
+    QProcess *start(const QObject *owner, const QStringList &args, Callback done);
     GitResult run(const QStringList &args, const QByteArray &input = {},
                   const QMap<QString, QString> &env = {}) const; // blocking; safe on any thread
 

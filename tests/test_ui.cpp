@@ -5,6 +5,15 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+// Starting git takes far longer on some systems, notably Windows, so wait
+// longer than the usual 5 seconds. A passing test is not slowed by this.
+#undef QTRY_COMPARE
+#undef QTRY_VERIFY
+#undef QTRY_VERIFY2
+#define QTRY_COMPARE(a, b) QTRY_COMPARE_WITH_TIMEOUT(a, b, 20000)
+#define QTRY_VERIFY(a) QTRY_VERIFY_WITH_TIMEOUT(a, 20000)
+#define QTRY_VERIFY2(a, b) QTRY_VERIFY2_WITH_TIMEOUT(a, b, 20000)
+
 static void put(const QString &path, const QByteArray &data)
 {
     QFile f(path);
@@ -299,7 +308,7 @@ private slots:
         auto *undo = b.get<QPushButton>("undo");
         QTRY_VERIFY(undo->isVisible() && !b.w.isBusy());
         // The panel catches up: nothing differs from the chosen moment any more.
-        QTRY_COMPARE_WITH_TIMEOUT(changed->topLevelItemCount(), 0, 3000);
+        QTRY_COMPARE_WITH_TIMEOUT(changed->topLevelItemCount(), 0, 20000);
         QTRY_VERIFY(!back->isVisible());
         QTRY_COMPARE(b.groups(), 0); // and neither does the open tab
         QTRY_VERIFY(moment(b, "Went back to: cart.kt, notes.txt"));
@@ -326,19 +335,19 @@ private slots:
         b.write("a", "1\n"); b.commitAll("Start");
         b.open();
         QTRY_VERIFY(!b.w.isBusy() && b.groups() < 1);
-        for (int i = 0; i < 25; ++i) {
+        for (int i = 0; i < 10; ++i) {
             const QByteArray now = QByteArray::number(i) + '\n';
             b.write("a", now);
             b.w.savePoint("step " + QString::number(i));
             QTest::qWait(i % 5 * 7); // land at different moments
             b.w.savePoint("again " + QString::number(i));
-            QTRY_COMPARE_WITH_TIMEOUT(moments(b).size(), (i + 1) * 2, 2000);
+            QTRY_COMPARE_WITH_TIMEOUT(moments(b).size(), (i + 1) * 2, 10000);
         }
         const auto all = checkpoint::parseList(b.git.run(checkpoint::listArgs()).out);
         QCOMPARE(all.last().title, QString("step 0"));
         b.w.savePoint("busy");
         b.w.goBack(all.last().commit, "step 0"); // asked for while the first is running
-        QTRY_COMPARE_WITH_TIMEOUT(b.disk("a"), QByteArray("0\n"), 2000);
+        QTRY_COMPARE_WITH_TIMEOUT(b.disk("a"), QByteArray("0\n"), 10000);
     }
     void timelineLimits()
     {

@@ -119,12 +119,13 @@ Result store(const Git &git, const QString &tree, const QString &head, const QSt
 Result save(Snapshot &s, const QString &title, Kind kind)
 {
     const Git &git = s.git;
-    const QString head = line(git.run({"rev-parse", "--verify", "--quiet", "HEAD"}));
-    const QString headTree = head.isEmpty() ? QString() : treeOf(git, head);
+    // Fails, leaving all three empty, before the first commit.
+    const QStringList at = line(git.run({"log", "-1", "--no-show-signature", "--format=%H%n%T%n%s", "HEAD"})).split('\n');
+    const QString head = at.value(0), headTree = at.value(1), subject = at.value(2);
     const auto all = points(git);
     const QString last = all.isEmpty() ? QString() : all.first().commit;
-    const QString lastTree = last.isEmpty() ? QString() : treeOf(git, last);
-    const bool sameHead = !last.isEmpty() && line(git.run({"rev-parse", "--verify", "--quiet", last + "^"})) == head;
+    const QString lastTree = all.isEmpty() ? QString() : all.first().tree;
+    const bool sameHead = !last.isEmpty() && all.first().parent == head;
     if (lastTree == s.tree) {
         // A new commit earns its own mark even though no file changed.
         const bool committed = kind == Automatic && title.isEmpty() && s.tree == headTree && !sameHead;
@@ -134,7 +135,7 @@ Result save(Snapshot &s, const QString &title, Kind kind)
     QString name = title;
     if (name.isEmpty()) {
         if (s.tree == headTree)
-            name = kAtCommit + line(git.run({"log", "-1", "--format=%s", head}));
+            name = kAtCommit + subject;
         else if (!lastTree.isEmpty() && sameHead && lastTree != s.tree)
             name = describe(git, lastTree, s.tree);
         else
@@ -239,7 +240,7 @@ Result rename(const QString &workDir, const QString &ref, const QString &title)
 
 QStringList listArgs()
 {
-    return {"for-each-ref", "--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(contents:subject)", kRefs};
+    return {"for-each-ref", "--format=%(refname)%00%(objectname)%00%(committerdate:unix)%00%(contents:subject)%00%(tree)%00%(parent)", kRefs};
 }
 
 QList<Point> parseList(const QByteArray &out)
@@ -247,11 +248,12 @@ QList<Point> parseList(const QByteArray &out)
     QList<Point> all;
     for (const QByteArray &l : out.split('\n')) {
         const auto f = l.split('\0');
-        if (f.size() < 4)
+        if (f.size() < 6)
             continue;
         const QString ref = QString::fromUtf8(f[0]);
         all.append({ref, QString::fromLatin1(f[1]), QString::fromUtf8(f[3]), f[2].toLongLong(),
-                    ref.startsWith(refFor(Automatic)) ? Automatic : Kept});
+                    ref.startsWith(refFor(Automatic)) ? Automatic : Kept,
+                    QString::fromLatin1(f[4]), QString::fromLatin1(f[5])});
     }
     std::sort(all.begin(), all.end(), [](const Point &a, const Point &b) {
         return a.ref.section('/', -1).toLongLong() > b.ref.section('/', -1).toLongLong();

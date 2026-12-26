@@ -1,4 +1,5 @@
 #include "git.h"
+#include <QPointer>
 #include <QProcessEnvironment>
 
 QList<StatusEntry> parseStatus(const QByteArray &z)
@@ -68,6 +69,16 @@ QProcess *Git::start(const QStringList &args, Callback done, const QByteArray &i
     if (!input.isEmpty())
         p->write(input);
     p->closeWriteChannel();
+    return p;
+}
+
+QProcess *Git::start(const QObject *owner, const QStringList &args, Callback done)
+{
+    auto *p = start(args, [alive = QPointer<const QObject>(owner), done](const GitResult &r) {
+        if (alive)
+            done(r);
+    });
+    connect(owner, &QObject::destroyed, p, &QProcess::kill);
     return p;
 }
 

@@ -243,9 +243,24 @@ private slots:
         QVERIFY2(res.ok(), res.err);
         QCOMPARE(r.index("d"), QByteArray("1\n3\n"));
     }
+    void ownerGone()
+    {
+        Repo r;
+        bool ran = false;
+        auto *owner = new QObject;
+        QPointer<QProcess> p = r.git.start(owner, {"status"}, [&](const GitResult &) { ran = true; });
+        delete owner;
+        QTRY_VERIFY(!p);
+        QVERIFY(!ran);
+    }
     void oddPaths()
     {
-        for (const QString &n : {QString("with space"), QString::fromUtf8("caf\xc3\xa9 \xe2\x9c\x93"), QString("[x]*")}) {
+#ifdef Q_OS_WIN
+        const QString kOdd = "[x]"; // Windows does not allow * in names
+#else
+        const QString kOdd = "[x]*";
+#endif
+        for (const QString &n : {QString("with space"), QString::fromUtf8("caf\xc3\xa9 \xe2\x9c\x93"), kOdd}) {
             Repo r;
             put(r.file(n), "1\n2\n");
             r.git.run({"add", "."});
@@ -433,7 +448,7 @@ private slots:
                 at = c.base + c.baseLen;
             }
             out += B.mid(at);
-            const auto m = git.run({"merge-file", "-p", "--diff-algorithm=myers", "o", "b", "t"});
+            const auto m = git.run({"-c", "diff.algorithm=myers", "merge-file", "-p", "o", "b", "t"});
             if (m.code == 0) {
                 QCOMPARE(conflicts, 0);
                 QCOMPARE(out, splitLines(QString::fromUtf8(m.out)).lines);

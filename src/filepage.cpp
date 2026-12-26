@@ -237,7 +237,7 @@ void FilePage::loadDiff()
     }
     const int ticket = ++m_ticket;
     const QString key = args.join('|') + QString::number(layout);
-    auto *p = m_git->start(args, [this, ticket, mode, layout, key](const GitResult &r) {
+    auto *p = m_git->start(this, args, [this, ticket, mode, layout, key](const GitResult &r) {
         if (ticket != m_ticket)
             return;
         if (key == m_lastKey && r.out == m_lastRaw)
@@ -276,7 +276,7 @@ void FilePage::loadBlame()
 {
     m_stack->setCurrentWidget(m_blame);
     const int ticket = ++m_ticket;
-    m_git->start({"blame", "--porcelain", "--", m_source.path}, [this, ticket](const GitResult &r) {
+    m_git->start(this, {"blame", "--porcelain", "--", m_source.path}, [this, ticket](const GitResult &r) {
         if (ticket != m_ticket)
             return;
         m_blame->setBlame(r.out);

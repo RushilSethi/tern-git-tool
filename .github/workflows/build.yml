@@ -53,7 +53,7 @@ jobs:
         with: { version: 6.8.3, arch: win64_msvc2022_64, cache: true }
       - run: cmake -S . -B build -A x64
       - run: cmake --build build --config Release -j 4
-      - run: ctest --test-dir build -C Release -j 4 --output-on-failure
+      - run: ctest --test-dir build -C Release -j 3 --output-on-failure
       - name: Package
         run: |
           New-Item -ItemType Directory Tern | Out-Null

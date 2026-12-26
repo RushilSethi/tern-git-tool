@@ -33,7 +33,7 @@ Result restoreFile(const QString &workDir, const QString &commit, const QString 
 // Gives a point a title and keeps it for good.
 Result rename(const QString &workDir, const QString &ref, const QString &title);
 
-struct Point { QString ref, commit, title; qint64 time; Kind kind; };
+struct Point { QString ref, commit, title; qint64 time; Kind kind; QString tree, parent; };
 QStringList listArgs();
 QList<Point> parseList(const QByteArray &out); // newest first
 }
