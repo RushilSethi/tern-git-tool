@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QUuid>
 #include <algorithm>
 
@@ -23,9 +24,18 @@ public:
         }
         m_index = lines[0].trimmed() + "/tern-index-" + QUuid::createUuid().toString(QUuid::Id128);
         const QString real = QDir(dir).absoluteFilePath(lines[1].trimmed());
-        if (QFile::exists(real) && !QFile::copy(real, m_index)) {
-            error = "Could not copy the index to " + m_index;
-            return;
+        const QFileInfo info(real);
+        if (info.exists()) {
+            // Keep the index's own time. Git compares it with each file's time to
+            // spot edits made right after the index was written; a newer time on
+            // the copy would make it miss them. Read first, so it is never too new.
+            const QDateTime written = info.lastModified();
+            QFile copy(m_index);
+            if (!QFile::copy(real, m_index) || !copy.open(QIODevice::ReadWrite)
+                || !copy.setFileTime(written, QFileDevice::FileModificationTime)) {
+                error = "Could not copy the index to " + m_index;
+                return;
+            }
         }
         if (!step({"add", "-A"}).ok())
             return;

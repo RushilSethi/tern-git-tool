@@ -399,6 +399,22 @@ private slots:
         QCOMPARE(all.size(), 6);
         QCOMPARE(all.last().kind, Kept);
     }
+    // Git trusts a file's size and time, except when it changed in the same
+    // second as the index. Save points must not lose that exception.
+    void sameSecond()
+    {
+        Repo r;
+        for (int i = 0; i < 3; ++i) {
+            QTest::qWait(int(1010 - QDateTime::currentMSecsSinceEpoch() % 1000)); // just after a second begins
+            put(r.file("a"), "old " + QByteArray::number(i) + "\n");
+            r.git.run({"add", "."});
+            put(r.file("a"), "new " + QByteArray::number(i) + "\n"); // same length
+            QTest::qWait(1100);
+            const auto c = checkpoint::create(r.dir.path(), {}, checkpoint::Automatic);
+            QVERIFY2(c.ok, qPrintable(c.error));
+            QCOMPARE(r.git.run({"show", c.commit + ":a"}).out, "new " + QByteArray::number(i) + "\n");
+        }
+    }
     void checkpointFresh()
     {
         QTemporaryDir d; // not a repository
