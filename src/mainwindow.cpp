@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QDesktopServices>
 #include <QDateTime>
 #include <QDir>
 #include <QElapsedTimer>
@@ -93,11 +94,22 @@ MainWindow::MainWindow()
         const QString s = QInputDialog::getText(this, title, label, QLineEdit::Normal, {}, &ok);
         return ok ? s.trimmed() : QString();
     };
+    pickFolder = [this] {
+        QFileDialog::Options how = QFileDialog::ShowDirsOnly;
+#ifdef Q_OS_LINUX
+        // The desktop's own dialog runs a second toolkit (GTK) inside Tern,
+        // where a fault in it, or in its settings, takes Tern down too.
+        how |= QFileDialog::DontUseNativeDialog;
+#endif
+        return QFileDialog::getExistingDirectory(this, tr("Open repository"), m_git ? QFileInfo(m_git->workDir()).path() : QDir::homePath(), how);
+    };
     m_watch = new QTimer(this);
+    m_watch->setObjectName("watch");
     m_watch->setSingleShot(true);
     connect(m_watch, &QTimer::timeout, this, &MainWindow::look);
     buildTop();
     buildPanels();
+    setUpdater(new Updater);
 
     auto *middle = new QWidget;
     auto *v = column(middle);
@@ -133,7 +145,15 @@ MainWindow::MainWindow()
     m_undo->setObjectName("undo");
     connect(m_undo, &QPushButton::clicked, this, &MainWindow::undo);
     nh->addWidget(m_notice, 1);
+    m_offer = new QPushButton;
+    m_offer->setObjectName("offer");
+    connect(m_offer, &QPushButton::clicked, this, [this] {
+        const Then run = m_offerRun;
+        fail({});
+        if (run) run();
+    });
     nh->addWidget(m_undo, 0, Qt::AlignTop);
+    nh->addWidget(m_offer, 0, Qt::AlignTop);
     nh->addWidget(hide, 0, Qt::AlignTop);
     m_noticeBar->hide();
     m_tabs = new QTabWidget;
@@ -165,6 +185,7 @@ MainWindow::MainWindow()
     auto *sv = column(strip, 4, 4);
     m_strip = new QButtonGroup(this);
     const QString names[] = {tr("Files"), tr("Changes"), tr("History"), tr("Timeline")};
+    int wide = 62;
     for (int i = 0; i < 4; ++i) {
         auto *b = new QToolButton;
         b->setText(names[i]);
@@ -172,11 +193,13 @@ MainWindow::MainWindow()
         b->setIconSize({24, 24});
         b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         b->setCheckable(true);
-        b->setFixedWidth(62);
+        // Fonts differ by system, and a fixed width cuts the names short on some.
+        wide = std::max(wide, b->fontMetrics().horizontalAdvance(names[i]) + 14);
         m_strip->addButton(b, i);
         sv->addWidget(b);
         command(tr("Show %1").arg(names[i]), {QKeySequence(Qt::CTRL | Qt::Key(Qt::Key_1 + i))}, [this, i] { showPanel(Panel(i)); });
     }
+    for (auto *b : m_strip->buttons()) b->setFixedWidth(wide);
     sv->addStretch();
     connect(m_strip, &QButtonGroup::idClicked, this, [this](int i) { showPanel(Panel(i)); });
     h->addWidget(strip);
@@ -215,10 +238,7 @@ void MainWindow::buildTop()
         return b;
     };
     auto *open = command(tr("Open repository…"), {QKeySequence::Open}, [this] {
-        const QString d = QFileDialog::getExistingDirectory(this, tr("Open repository"));
-        QString error;
-        if (!d.isEmpty() && !openRepository(d, &error))
-            fail(error);
+        chooseRepository();
     });
     button(tr("Open…"), "open", [open] { open->trigger(); });
     m_repo = new QLabel;
@@ -274,6 +294,7 @@ void MainWindow::buildTop()
     });
 
     command(tr("Help"), {QKeySequence(Qt::Key_F1)}, [this] { showHelp(); });
+    command(tr("Check for updates…"), {}, [this] { checkForUpdates(); });
     command(tr("Refresh"), {QKeySequence(Qt::Key_F5), QKeySequence(Qt::CTRL | Qt::Key_R)}, [this] { refresh(); });
     command(tr("Go to file…"), {QKeySequence(Qt::CTRL | Qt::Key_P)}, [this] { quickOpenFile(); });
     command(tr("All commands…"), {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P)}, [this] { commandPalette(); });
@@ -494,6 +515,99 @@ void MainWindow::fail(const QString &what)
     m_noticeBar->setVisible(!what.trimmed().isEmpty());
     m_undo->hide();
     m_undoRun = {};
+    m_offer->hide();
+    m_offerRun = {};
+}
+
+void MainWindow::offer(const QString &what, const QString &button, Then run)
+{
+    fail(what);
+    m_offerRun = run;
+    m_offer->setText(button);
+    m_offer->show();
+}
+
+// ---- updates ---------------------------------------------------------------
+
+void MainWindow::setUpdater(Updater *u)
+{
+    delete m_updater;
+    m_updater = u;
+    u->setParent(this);
+    connect(u, &Updater::found, this, [this](const QString &version) {
+        if (m_quietCheck && !m_noticeBar->isHidden())
+            return; // something else is being said
+        if (Updater::kind() == Updater::NoInstall)
+            offer(tr("Tern %1 is available. This copy was not installed from a download, so it cannot update itself.").arg(version),
+                  tr("Open the download page"), [] { QDesktopServices::openUrl(QUrl(Updater::kPage)); });
+        else
+            offer(tr("Tern %1 is available; you have %2. Updating keeps your settings and save points.").arg(version, QApplication::applicationVersion()),
+                  tr("Update now"), [this] { fail(tr("Downloading the update…")); m_updater->install(); });
+    });
+    connect(u, &Updater::upToDate, this, [this] { if (!m_quietCheck) say(tr("You have the newest version, %1").arg(QApplication::applicationVersion())); });
+    connect(u, &Updater::progress, this, [this](int percent) { fail(tr("Downloading the update… %1%").arg(percent)); });
+    connect(u, &Updater::installing, this, [this] { fail(tr("Installing the update… Your system may ask for your password.")); });
+    connect(u, &Updater::installed, this, [this](const QString &version) {
+        offer(tr("Tern %1 is installed. It starts the next time you open Tern.").arg(version), tr("Restart now"), [this] {
+            if (close()) emit restartRequested();
+        });
+    });
+    connect(u, &Updater::failed, this, [this](const QString &why) { if (!m_quietCheck) fail(why); });
+}
+
+void MainWindow::checkForUpdates(bool quiet)
+{
+    if (m_updater->isBusy())
+        return;
+    m_quietCheck = quiet;
+    if (!quiet) fail(tr("Checking for updates…"));
+    m_updater->check();
+}
+
+void MainWindow::setCheckOnStart(bool on)
+{
+    if (on == m_checkOnStart)
+        return;
+    m_checkOnStart = on;
+    emit checkOnStartChanged(on);
+}
+
+void MainWindow::showCrash(const QString &log)
+{
+    offer(tr("Tern stopped unexpectedly last time. The details are only on this computer. To get it fixed, copy them into a report on GitHub."),
+          tr("Copy details"), [log] { QApplication::clipboard()->setText(log); });
+}
+
+void MainWindow::chooseRepository()
+{
+    if (const QString d = pickFolder(); !d.isEmpty())
+        openOrOffer(d);
+}
+
+void MainWindow::openOrOffer(const QString &path)
+{
+    QString error;
+    if (openRepository(path, &error))
+        return;
+    const QString shown = QDir::toNativeSeparators(QDir(path).absolutePath());
+    if (!QFileInfo(path).isDir())
+        fail(tr("There is no folder at “%1”.").arg(shown));
+    else if (error.contains("not a git repository"))
+        offerCreate(path);
+    else
+        fail(tr("Could not open “%1”.\n%2").arg(shown, error));
+}
+
+void MainWindow::offerCreate(const QString &path)
+{
+    const QString dir = QDir(path).absolutePath();
+    offer(tr("“%1” is not a Git repository yet. You can make it one: your files stay as they are.").arg(QDir::toNativeSeparators(dir)),
+          tr("Create repository here"), [this, dir] {
+        if (const auto r = Git(dir).run({"init"}); !r.ok())
+            fail(text(r.err));
+        else
+            openOrOffer(dir);
+    });
 }
 
 void MainWindow::say(const QString &what, Then undo)
@@ -541,6 +655,7 @@ bool MainWindow::openRepository(const QString &path, QString *error)
     m_kept.clear();
     m_autoError.clear();
     m_compareListed = false;
+    m_looking = false; // a look still running ended with the old repository
     m_shown.clear();
     m_compare.clear();
     m_commitInfo->clear();
@@ -579,6 +694,16 @@ void MainWindow::changeEvent(QEvent *e)
 
 void MainWindow::closeEvent(QCloseEvent *e)
 {
+    if (m_updater->isInstalling()) {
+        fail(tr("The update is being installed. Tern can close as soon as that is done."));
+        e->ignore();
+        return;
+    }
+    // Killing git halfway can leave the repository locked or a rebase unfinished.
+    if (m_process && !confirm(tr("Git is still working. Closing Tern now stops it halfway."), tr("Stop and close"))) {
+        e->ignore();
+        return;
+    }
     while (m_tabs->count())
         if (!closeTab(m_tabs->count() - 1)) {
             e->ignore();
@@ -1088,6 +1213,9 @@ HelpPage *MainWindow::showHelp()
     keys.append({tr("Stage or unstage the selected lines"), tr("Enter")});
     keys.append({tr("Clear the line selection"), tr("Esc")});
     auto *h = new HelpPage(keys);
+    h->setCheckOnStart(m_checkOnStart);
+    connect(h, &HelpPage::updateRequested, this, [this] { checkForUpdates(); });
+    connect(h, &HelpPage::checkOnStartChanged, this, &MainWindow::setCheckOnStart);
     m_tabs->setCurrentIndex(m_tabs->addTab(h, tr("Help")));
     return h;
 }
@@ -1108,9 +1236,12 @@ MergePage *MainWindow::openMerge(const QString &path)
     m->confirm = [this](const QString &q, const QString &b) { return confirm(q, b); };
     connect(m, &MergePage::failed, this, &MainWindow::fail);
     connect(m, &MergePage::resolved, this, [this, m](const QList<QStringList> &commands) {
-        actAll(commands, [this, m] {
-            m_tabs->removeTab(m_tabs->indexOf(m));
-            m->deleteLater();
+        // The tab may be closed while git is still at work.
+        actAll(commands, [this, m = QPointer<MergePage>(m)] {
+            if (const int at = m ? m_tabs->indexOf(m) : -1; at >= 0) {
+                m_tabs->removeTab(at);
+                m->deleteLater();
+            }
             showPanel(Changes);
         });
     });
@@ -1129,6 +1260,8 @@ bool MainWindow::closeTab(int index)
     if (auto *m = qobject_cast<MergePage *>(w); m && m->editor()->document()->isUndoAvailable()
         && !confirm(tr("Close the merge of “%1”? What you have merged so far in it is lost.").arg(m->path()), tr("Close")))
         return false;
+    if (w == m_preview)
+        m_preview = nullptr;
     m_tabs->removeTab(index);
     w->deleteLater();
     return true;
@@ -1287,11 +1420,11 @@ void MainWindow::applyLines(FilePage *page, const LineSet &lines, bool discard)
         act(Git::applyArgs(true, reverse), patch);
         return;
     }
+    const QString path = page->source().path; // the page can go away while the question is open
     const bool big = !tooBig().isEmpty();
     if (!confirm(big ? tr("Discard %1 changed lines? This cannot be undone.").arg(lines.size())
                      : tr("Discard %1 changed lines? You can undo this from the Timeline.").arg(lines.size()), tr("Discard")))
         return;
-    const QString path = page->source().path;
     if (big) act(Git::applyArgs(false, true), patch);
     else afterSaving([=, this] { act(Git::applyArgs(false, true), patch, offerUndo(path)); });
 }

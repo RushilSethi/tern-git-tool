@@ -29,6 +29,9 @@ class Git : public QObject {
 public:
     explicit Git(QString workDir, QObject *parent = nullptr);
     QString workDir() const { return m_dir; }
+    // Full path of git. Never looked up in the current folder, which Windows
+    // would otherwise do, running a git.exe that a project happens to contain.
+    static QString program();
 
     using Callback = std::function<void(const GitResult &)>;
     QProcess *start(const QStringList &args, Callback done, const QByteArray &input = {});

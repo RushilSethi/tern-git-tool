@@ -42,7 +42,7 @@ inline void applyLook(QApplication &app)
         "QToolButton:checked{background:%4;color:%3}"
         "QPushButton:hover{background:%1}"
         "QPushButton:disabled{color:#6d7077}"
-        "QPushButton#quick:enabled,QPushButton#quickHere:enabled,QPushButton#autoMerge:enabled,QPushButton#finishMerge,QPushButton#restoreAll:enabled,QPushButton#undo{background:%3;color:%4;font-weight:600}"
+        "QPushButton#quick:enabled,QPushButton#quickHere:enabled,QPushButton#autoMerge:enabled,QPushButton#finishMerge,QPushButton#restoreAll:enabled,QPushButton#undo,QPushButton#offer{background:%3;color:%4;font-weight:600}"
         "QPushButton#view{background:transparent;color:%6;padding:5px 9px}"
         "QPushButton#view:checked{background:%2;color:%3}"
         "QPushButton#branch{font-weight:600}"

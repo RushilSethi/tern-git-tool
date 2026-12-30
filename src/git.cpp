@@ -1,6 +1,7 @@
 #include "git.h"
 #include <QPointer>
 #include <QProcessEnvironment>
+#include <QStandardPaths>
 
 QList<StatusEntry> parseStatus(const QByteArray &z)
 {
@@ -30,6 +31,37 @@ QList<StatusEntry> parseStatus(const QByteArray &z)
     return out;
 }
 
+QString Git::program()
+{
+    static const QString path = [] {
+        const QString found = QStandardPaths::findExecutable("git");
+#ifdef Q_OS_WIN
+        // Not on the PATH, but in the usual place.
+        if (found.isEmpty())
+            for (const char *root : {"ProgramFiles", "LocalAppData"}) {
+                const QString dir = qEnvironmentVariable(root) + (qstrcmp(root, "LocalAppData") ? "" : "/Programs");
+                if (const QString git = QStandardPaths::findExecutable("git", {dir + "/Git/cmd"}); !git.isEmpty())
+                    return git;
+            }
+#endif
+        return found;
+    }();
+    return path;
+}
+
+static QByteArray notStarted(const QProcess &p)
+{
+    if (!Git::program().isEmpty())
+        return "Could not start git: " + p.errorString().toUtf8();
+#if defined(Q_OS_WIN)
+    return "Git is not installed. Get it from https://git-scm.com/download/win, then open Tern again.";
+#elif defined(Q_OS_MACOS)
+    return "Git is not installed. Run \"xcode-select --install\" in Terminal, then open Tern again.";
+#else
+    return "Git is not installed. Install the \"git\" package, then open Tern again.";
+#endif
+}
+
 Git::Git(QString workDir, QObject *parent) : QObject(parent), m_dir(std::move(workDir)) {}
 
 void Git::prepare(QProcess &p, const QStringList &args, const QMap<QString, QString> &extra) const
@@ -42,12 +74,13 @@ void Git::prepare(QProcess &p, const QStringList &args, const QMap<QString, QStr
     if (args.contains("--"))
         env.insert("GIT_LITERAL_PATHSPECS", "1");
     env.insert("LC_ALL", "C.UTF-8");
+    env.insert("LANGUAGE", "en"); // some Linux desktops set it, and it beats LC_ALL
     env.insert("GIT_EDITOR", "true"); // keep prepared messages when continuing a merge or rebase
     for (auto i = extra.begin(); i != extra.end(); ++i)
         env.insert(i.key(), i.value());
     p.setProcessEnvironment(env);
     p.setWorkingDirectory(m_dir);
-    p.setProgram("git");
+    p.setProgram(program().isEmpty() ? QString("git-not-found") : program());
     p.setArguments(args);
 }
 
@@ -62,7 +95,7 @@ QProcess *Git::start(const QStringList &args, Callback done, const QByteArray &i
     connect(p, &QProcess::errorOccurred, this, [p, done](QProcess::ProcessError e) {
         if (e != QProcess::FailedToStart)
             return;
-        done({-1, {}, "Could not start git: " + p->errorString().toUtf8()});
+        done({-1, {}, notStarted(*p)});
         p->deleteLater();
     });
     p->start();
@@ -88,7 +121,7 @@ GitResult Git::run(const QStringList &args, const QByteArray &input, const QMap<
     prepare(p, args, env);
     p.start();
     if (!p.waitForStarted())
-        return {-1, {}, "Could not start git: " + p.errorString().toUtf8()};
+        return {-1, {}, notStarted(p)};
     if (!input.isEmpty())
         p.write(input);
     p.closeWriteChannel();

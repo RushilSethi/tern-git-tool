@@ -482,6 +482,133 @@ private slots:
         QTRY_VERIFY(!QFile::exists(b.dir.filePath("f.txt")));
         QTRY_VERIFY(b.get<QPushButton>("continue")->isEnabled());
     }
+    void plainFolder()
+    {
+        Bench b;
+        QTemporaryDir plain;
+        put(plain.filePath("a.txt"), "hello\n");
+        auto *notice = b.get<QLabel>("noticeText");
+        auto *offer = b.get<QPushButton>("offer");
+        b.w.pickFolder = [] { return QString(); }; // cancelled, with nothing open
+        b.w.chooseRepository();
+        QVERIFY(notice->text().isEmpty() && !b.w.hasRepository());
+        b.w.pickFolder = [&] { return plain.path(); };
+        b.w.chooseRepository();
+        QVERIFY(notice->text().contains("not a Git repository yet") && !offer->isHidden() && !b.w.hasRepository());
+        QVERIFY(!QFile::exists(plain.filePath(".git"))); // nothing happens without the click
+        b.open();
+        QTRY_COMPARE(b.get<QPushButton>("branch")->text(), QString("No commits yet"));
+        b.w.chooseRepository();
+        QVERIFY(b.w.windowTitle().startsWith(QDir(b.dir.path()).dirName())); // the open one stays
+        b.w.pickFolder = [] { return QString(); };
+        b.w.chooseRepository(); // cancelled, with one open
+        QVERIFY(b.w.hasRepository());
+        b.w.openOrOffer(plain.path());
+        offer->click();
+        QVERIFY(QFile::exists(plain.filePath(".git")) && b.w.windowTitle().startsWith(QDir(plain.path()).dirName()));
+        QVERIFY(offer->isHidden());
+        b.w.openOrOffer(plain.filePath("missing"));
+        QVERIFY(notice->text().startsWith("There is no folder") && offer->isHidden());
+    }
+    void switchingKeepsSaving()
+    {
+        // Changing repository in the middle of a look must not end the looking.
+        Bench b;
+        b.write("a", "1\n"); b.commitAll("One");
+        QTemporaryDir second;
+        Git g(second.path());
+        g.run({"init", "-q", "-b", "main"});
+        put(second.filePath("x"), "1\n");
+        b.open();
+        b.w.setAutoSave(true);
+        QSignalSpy busy(b.w.findChild<QTimer *>("watch"), &QTimer::timeout);
+        b.w.setWatchInterval(30);
+        QVERIFY(busy.wait());
+        QVERIFY(b.w.openRepository(second.path())); // a look has just started
+        b.w.setWatchInterval(30);
+        QTRY_VERIFY(QFile::exists(second.filePath(".git/refs/worktree/tern")));
+    }
+    void closeMergeWhileFinishing()
+    {
+        Bench b;
+        b.diverge("a\nb\nc\n", "a\nOURS\nc\n", "a\nTHEIRS\nc\n");
+        b.git.run({"merge", "side"});
+        b.open();
+        QTRY_COMPARE(b.w.isBusy(), false);
+        QPointer<MergePage> m = b.w.openMerge("f.txt");
+        m->takeAll(MergePage::Ours);
+        b.get<QPushButton>("finishMerge")->click();
+        QVERIFY(b.w.isBusy());
+        auto *tabs = b.w.findChild<QTabWidget *>();
+        emit tabs->tabCloseRequested(tabs->indexOf(m));
+        QCoreApplication::sendPostedEvents(m, QEvent::DeferredDelete);
+        QVERIFY(!m);
+        QTRY_VERIFY(!b.w.isBusy());
+        QVERIFY(b.git.run({"ls-files", "-u"}).out.isEmpty());
+    }
+    void updateParts()
+    {
+        QVERIFY(Updater::isNewer("0.10.0", "0.9.9") && Updater::isNewer("1.0", "0.9"));
+        QVERIFY(!Updater::isNewer("0.2.0", "0.2") && !Updater::isNewer("0.1.9", "0.2.0") && !Updater::isNewer("", "0.1"));
+        const QByteArray hash(64, 'A');
+        const QByteArray sums = QByteArray(64, 'b') + "  other.zip\n" + hash + "  x.deb\r\nshort  y\n";
+        QCOMPARE(Updater::checksumFor(sums, "x.deb"), hash.toLower());
+        QVERIFY(Updater::checksumFor(sums, "y").isEmpty() && Updater::checksumFor(sums, "z").isEmpty());
+        QVERIFY(Updater::parseRelease("<html>", "x").version.isEmpty());
+    }
+    void updateFiles()
+    {
+        QTemporaryDir from, to;
+        auto read = [](const QString &p) { QFile f(p); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("<missing>"); };
+        QVERIFY(!Updater::replaceFiles(from.path(), to.path()).isEmpty()); // not a copy of Tern
+        for (const auto *d : {&from, &to}) QDir(d->path()).mkpath("platforms");
+        put(from.filePath("Tern.exe"), "new"); put(from.filePath("same.dll"), "same"); put(from.filePath("platforms/added.dll"), "added");
+        put(to.filePath("Tern.exe"), "old"); put(to.filePath("same.dll"), "same"); put(to.filePath("mine.txt"), "keep");
+        QCOMPARE(Updater::replaceFiles(from.path(), to.path()), QString());
+        QCOMPARE(read(to.filePath("Tern.exe")), QByteArray("new"));
+        QCOMPARE(read(to.filePath("platforms/added.dll")), QByteArray("added"));
+        QCOMPARE(read(to.filePath("mine.txt")), QByteArray("keep"));
+        QVERIFY(QFile::exists(to.filePath("Tern.exe.tern-old")) && !QFile::exists(to.filePath("same.dll.tern-old")));
+        Updater::removeLeftovers(to.path());
+        QVERIFY(!QFile::exists(to.filePath("Tern.exe.tern-old")));
+        // A folder where a file should go makes it fail halfway: all goes back.
+        put(from.filePath("Tern.exe"), "newer"); put(from.filePath("zz.dll"), "z");
+        QDir(to.path()).mkpath("zz.dll/inside");
+        put(to.filePath("zz.dll/inside/f"), "x");
+        QDir(to.path()).mkpath("zz.dll.tern-old/x");
+        put(to.filePath("zz.dll.tern-old/x/f"), "x");
+        QVERIFY(Updater::replaceFiles(from.path(), to.path()).contains("still in place"));
+        QCOMPARE(read(to.filePath("Tern.exe")), QByteArray("new"));
+    }
+    void updateFlow()
+    {
+        Bench b;
+        QTemporaryDir site;
+        auto *notice = b.get<QLabel>("noticeText");
+        auto *offer = b.get<QPushButton>("offer");
+        auto publish = [&](const QByteArray &version, const QByteArray &sum) {
+            const QByteArray url = QUrl::fromLocalFile(site.path()).toEncoded(), name = Updater::assetName().toUtf8();
+            put(site.filePath(name), "package");
+            put(site.filePath("SHA256SUMS.txt"), sum + "  " + name + '\n');
+            put(site.filePath("latest"), "{\"tag_name\":\"v" + version + "\",\"assets\":[{\"name\":\"" + name + "\",\"browser_download_url\":\"" + url + '/' + name
+                + "\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"" + url + "/SHA256SUMS.txt\"}]}");
+        };
+        QCoreApplication::setApplicationVersion("0.2.0");
+        auto *u = new Updater(nullptr, QUrl::fromLocalFile(site.filePath("latest")));
+        b.w.setUpdater(u);
+        b.w.checkForUpdates();
+        QTRY_VERIFY(notice->text().startsWith("Could not reach"));
+        publish("0.2.0", "x");
+        b.w.checkForUpdates();
+        QTRY_VERIFY(notice->text().startsWith("You have the newest"));
+        publish("0.3.0", QByteArray(64, '0'));
+        b.w.checkForUpdates();
+        QTRY_VERIFY(notice->text().startsWith("Tern 0.3.0 is available") && !offer->isHidden());
+        QCOMPARE(offer->text(), QString("Open the download page")); // a build folder never replaces itself
+        u->install(); // a download that does not match its checksum is never installed
+        QTRY_VERIFY(notice->text().contains("damaged"));
+        QVERIFY(!u->isBusy());
+    }
     void branchesAndRemote()
     {
         Bench b;

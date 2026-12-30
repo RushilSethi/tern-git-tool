@@ -1,4 +1,5 @@
 #include "commitmodel.h"
+#include "git.h"
 #include "theme.h"
 #include <QDateTime>
 #include <QPainter>
@@ -29,6 +30,8 @@ void LogReader::request(qsizetype total)
 
 void LogReader::run()
 {
+    if (Git::program().isEmpty())
+        return;
     QProcess git;
     auto env = QProcessEnvironment::systemEnvironment();
     env.insert("GIT_OPTIONAL_LOCKS", "0");
@@ -40,7 +43,7 @@ void LogReader::run()
                      "--format=%H%x00%P%x00%an%x00%at%x00%s"};
     if (!m_filter.contains("--follow")) // which takes a single starting point
         args << "--exclude=refs/stash" << "--exclude=refs/worktree/*" << "--all";
-    git.start("git", args + m_filter, QIODevice::ReadOnly);
+    git.start(Git::program(), args + m_filter, QIODevice::ReadOnly);
     GraphLayout layout;
     qsizetype sent = 0;
     for (;;) {
