@@ -310,7 +310,7 @@ QRect DiffView::buttonRect(int group, bool discard) const
 void DiffView::drawLine(QPainter &p, const QRect &r, const Row &row, int line, bool left) const
 {
     const auto fm = p.fontMetrics();
-    const int cw = fm.horizontalAdvance('0'), gut = gutter(), hx = horizontalScrollBar()->value();
+    const int cw = std::max(1, fm.horizontalAdvance('0')), gut = gutter(), hx = horizontalScrollBar()->value();
     if (line < 0) { // nothing on this side
         p.fillRect(r, QBrush(theme::raised.darker(125), Qt::BDiagPattern));
         return;

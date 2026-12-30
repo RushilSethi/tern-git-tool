@@ -12,7 +12,13 @@ permissions:
   contents: read
 jobs:
   linux:
-    runs-on: ubuntu-latest
+    # ARM too, which many Chromebooks are.
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
     # The oldest supported Debian, which is also what Chromebooks run, so the
     # package installs on newer Debian and Ubuntu versions too.
     container: debian:12
@@ -22,14 +28,19 @@ jobs:
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
       - run: cmake --build build
       - run: ctest --test-dir build -j 4 --output-on-failure
-      - run: cd build && cpack -G DEB && mv tern*.deb ../Tern-linux-amd64.deb
+      - run: cd build && cpack -G DEB && mv tern*.deb ../Tern-linux-${{ matrix.arch }}.deb
       - name: Install it and check that it starts
         run: |
-          apt-get install -y ./Tern-linux-amd64.deb
+          apt-get install -y ./Tern-linux-${{ matrix.arch }}.deb
           code=0; QT_QPA_PLATFORM=offscreen timeout 5 tern || code=$?
           test $code -eq 124
+          # A folder without Git, and one that is missing, must not end it either.
+          for folder in "$(mktemp -d)" /missing; do
+            code=0; QT_QPA_PLATFORM=offscreen timeout 5 tern "$folder" || code=$?
+            test $code -eq 124
+          done
       - uses: actions/upload-artifact@v7
-        with: { name: linux, path: Tern-linux-amd64.deb, if-no-files-found: error }
+        with: { name: "linux-${{ matrix.arch }}", path: "Tern-linux-${{ matrix.arch }}.deb", if-no-files-found: error }
 
   mac:
     runs-on: macos-15
@@ -71,6 +82,10 @@ jobs:
           Start-Sleep 5
           if ($p.HasExited) { throw "Tern stopped with code $($p.ExitCode)" }
           $p.Kill()
+          $p = Start-Process Tern/Tern.exe -ArgumentList "$env:RUNNER_TEMP" -PassThru
+          Start-Sleep 5
+          if ($p.HasExited) { throw "Tern stopped in a folder without Git, with code $($p.ExitCode)" }
+          $p.Kill()
       - uses: actions/upload-artifact@v7
         with: { name: windows, path: Tern-windows-x64.zip, if-no-files-found: error }
 
@@ -80,6 +95,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag is the version Tern reports, which updating relies on
+        run: grep -q "project(Tern VERSION ${GITHUB_REF_NAME#v} " CMakeLists.txt
       - uses: actions/download-artifact@v8
         with: { merge-multiple: true }
       - run: sha256sum Tern-* > SHA256SUMS.txt && cat SHA256SUMS.txt

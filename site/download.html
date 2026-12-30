@@ -23,6 +23,7 @@
 <ul class="get" id="get">
 <li data-os="windows" data-file="Tern-windows-x64.zip"><div><h2>Windows</h2><p>Windows 10 (1809) or newer, 64-bit</p></div><a class="button" href="https://github.com/RushilSethi/tern-git-tool/releases">Get it for Windows</a></li>
 <li data-os="linux" data-file="Tern-linux-amd64.deb"><div><h2>Linux and Chromebook</h2><p>Debian 12, Ubuntu 24.04 or newer, 64-bit Intel or AMD</p></div><a class="button" href="https://github.com/RushilSethi/tern-git-tool/releases">Get it for Linux</a></li>
+<li data-os="linux-arm" data-file="Tern-linux-arm64.deb"><div><h2>Linux and Chromebook on ARM</h2><p>Debian 12, Ubuntu 24.04 or newer, 64-bit ARM</p></div><a class="button" href="https://github.com/RushilSethi/tern-git-tool/releases">Get it for ARM</a></li>
 <li data-os="mac" data-file="Tern-mac.dmg"><div><h2>Mac</h2><p>macOS 12 or newer, Apple silicon or Intel</p></div><a class="button" href="https://github.com/RushilSethi/tern-git-tool/releases">Get it for Mac</a></li>
 </ul>
 <h2 id="windows">Installing on Windows</h2>
@@ -32,9 +33,11 @@
 <pre><code>sudo apt install ./Tern-linux-amd64.deb</code></pre>
 <p>Then open Tern from your apps, or type <code>tern</code> in a terminal.</p>
 <h3>On a Chromebook</h3>
-<p>Turn on the Linux development environment in Settings. Move the download into <b>Linux files</b>, then run the command above in the Terminal app. This package is for Intel and AMD Chromebooks, not ARM ones.</p>
+<p>Turn on the Linux development environment in Settings. Move the download into <b>Linux files</b>, then run the command above in the Terminal app. Not sure which download you need? Type <code>dpkg --print-architecture</code> in the Terminal app: it answers <code>amd64</code> or <code>arm64</code>.</p>
 <h2 id="mac">Installing on a Mac</h2>
 <ol><li>Open the disk image and drag <b>Tern</b> to <b>Applications</b>.</li><li>Open Tern. It isn’t signed with a paid Apple certificate, so macOS stops it the first time.</li><li>Go to <b>System Settings</b>, then <b>Privacy &amp; Security</b>, and choose <b>Open Anyway</b>. On macOS 14 or older, you can right-click Tern and choose <b>Open</b> instead.</li></ol>
+<h2 id="update">Updating</h2>
+<p>From version 0.2.0, open <b>Help</b> in Tern and choose <b>Check for updates</b>. To update from 0.1.0, install the new version once as above, over the old one; don’t uninstall it first. On Windows, replace the files in the <b>Tern</b> folder. Your settings and save points are kept either way.</p>
 <h2 id="check">Checking a download</h2>
 <p>Each release includes <code>SHA256SUMS.txt</code>. Compare it with the result of <code>shasum -a 256</code> on Mac, <code>sha256sum</code> on Linux, or <code>Get-FileHash</code> in PowerShell.</p>
 <h2 id="build">Building it yourself</h2>

@@ -7,6 +7,7 @@
 #include "helppage.h"
 #include "mergepage.h"
 #include "quickopen.h"
+#include "updater.h"
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QLabel>
@@ -30,6 +31,9 @@ public:
     MainWindow();
     ~MainWindow() override;
     bool openRepository(const QString &path, QString *error = nullptr);
+    // Asks for a folder and opens it; a folder without Git can be made a repository.
+    void chooseRepository();
+    void openOrOffer(const QString &path); // says what is wrong if it cannot be opened
     void refresh();
     void fail(const QString &what); // shown above the editor; empty hides it
     void showPanel(Panel p);
@@ -41,6 +45,10 @@ public:
 
     void savePoint(const QString &title = {});
     void goBack(const QString &commit, const QString &name);
+    void checkForUpdates(bool quiet = false); // quiet: only speaks up when there is one
+    void setUpdater(Updater *u); // takes ownership
+    void setCheckOnStart(bool on);
+    void showCrash(const QString &log);
     void undo(); // the last thing that offered it
     // Saves on its own once files have changed and then settled.
     void setAutoSave(bool on);
@@ -54,13 +62,17 @@ public:
     void push();
     void stashAll();
     bool isBusy() const { return m_busy; }
+    bool hasRepository() const { return m_git; }
 
     // Asks before anything that cannot be undone; tests replace these.
     std::function<bool(const QString &question, const QString &button)> confirm;
     std::function<QString(const QString &title, const QString &label)> ask; // empty when cancelled
+    std::function<QString()> pickFolder;
 signals:
     void repositoryOpened(const QString &path);
     void autoSaveChanged(bool on);
+    void checkOnStartChanged(bool on);
+    void restartRequested(); // after closing
 protected:
     void changeEvent(QEvent *) override;
     void closeEvent(QCloseEvent *) override;
@@ -87,6 +99,8 @@ private:
                        std::function<void(const checkpoint::Result &)> then);
     void setBusy(bool busy, const QString &label = {});
     void say(const QString &what, Then undo = {}); // a short confirmation
+    void offer(const QString &what, const QString &button, Then run); // a message with something to do about it
+    void offerCreate(const QString &path);
     void whenIdle(Then run); // now, or once whatever is running has finished
     void runWaiting();
     void afterSaving(Then run); // makes a save point first, so `run` can be undone
@@ -110,6 +124,8 @@ private:
     std::optional<StatusEntry> statusOf(const QString &path) const;
     QString operation() const; // merge, rebase, cherry-pick, revert or empty
 
+    Updater *m_updater = nullptr;
+    bool m_quietCheck = false, m_checkOnStart = false;
     Git *m_git = nullptr;
     QString m_gitDir, m_branch;
     QList<StatusEntry> m_status;
@@ -140,7 +156,8 @@ private:
     QLabel *m_savedInfo;
     QPushButton *m_restoreAll;
     QPushButton *m_undo;
-    Then m_undoRun;
+    Then m_undoRun, m_offerRun;
+    QPushButton *m_offer;
     QString m_undoPoint;
     QTimer *m_watch;
     int m_watchEvery = 4000;

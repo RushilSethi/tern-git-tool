@@ -1,6 +1,7 @@
 #include "helppage.h"
 #include "theme.h"
 #include <QKeySequence>
+#include <QPushButton>
 #include <QSplitter>
 #include <QTextDocumentFragment>
 #include <QVBoxLayout>
@@ -145,8 +146,13 @@ HelpPage::HelpPage(const QList<std::pair<QString, QString>> &shortcuts, QWidget 
 <p>Tern %1, a small Git client that lets you go back.</p>
 <p>Tern is free software under the <b>GNU General Public License, version 3</b>. You may use, study, share and change it. If you share a changed version, share its source under the same licence. It comes with no warranty.</p>
 <p>Source code and new versions: <code>github.com/RushilSethi/tern-git-tool</code></p>
-<p>Tern has no accounts and collects nothing. It only goes online when Git does, such as when you fetch or push.</p>
+<p>Tern has no accounts and collects nothing. It goes online when Git does, such as when you fetch or push, and to GitHub when you check for updates.</p>
 <p>Built with Qt %2, used under the GNU LGPL, version 3.</p>)").arg(TERN_VERSION, qVersion())});
+    m_topics.append(HelpTopic{"Updating Tern", R"(
+<p>Click <b>Check for updates</b> below this list. If there is a newer version, choose <b>Update now</b>. Tern downloads it, checks that it arrived undamaged and installs it over the old one, so there is nothing to uninstall.</p>
+<p>Your settings, projects and save points are kept. If something goes wrong, the old version stays.</p>
+<p>On Linux you may be asked for your password. On a Chromebook you are not.</p>
+<p>Turn on <b>Check when Tern starts</b> to be told about new versions. It is off until you choose it.</p>)"});
     m_topics.append({"Keyboard shortcuts", "<table cellpadding='6' cellspacing='0'>" + rows + "</table>"});
 
     auto *v = new QVBoxLayout(this);
@@ -162,6 +168,14 @@ HelpPage::HelpPage(const QList<std::pair<QString, QString>> &shortcuts, QWidget 
     m_list->setObjectName("helpTopics");
     sv->addWidget(m_search);
     sv->addWidget(m_list, 1);
+    auto *update = new QPushButton(tr("Check for updates"));
+    update->setObjectName("checkUpdates");
+    connect(update, &QPushButton::clicked, this, &HelpPage::updateRequested);
+    sv->addWidget(update);
+    m_onStart = new QCheckBox(tr("Check when Tern starts"));
+    m_onStart->setObjectName("checkOnStart");
+    connect(m_onStart, &QCheckBox::toggled, this, &HelpPage::checkOnStartChanged);
+    sv->addWidget(m_onStart);
     split->addWidget(side);
     split->addWidget(m_text);
     split->setSizes({230, 700});

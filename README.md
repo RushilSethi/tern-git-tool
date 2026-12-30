@@ -53,9 +53,20 @@ Tern saves open editors before any Git action, so Git sees your latest text.
 ## Releasing
 
 Set the version in `CMakeLists.txt`, commit, then push a matching tag such as
-`v0.1.0`. GitHub builds and tests all three downloads and makes a draft release.
+`v0.2.0`. GitHub builds and tests all the downloads and makes a draft release.
 Try the files, then publish the draft; the website picks it up by itself.
 The website is in `site/` and deploys when it changes on `main`.
+
+## Updates
+
+Help has "Check for updates" (`src/updater.cpp`). It reads the latest GitHub release,
+checks the download against `SHA256SUMS.txt` and installs it over the running copy:
+the `.deb` through apt, `Tern.app` by swapping it, and on Windows by replacing the
+files that differ. Settings and save points are stored elsewhere, so they stay.
+Keep the names of the release files as they are, or older copies cannot find them.
+
+If Tern crashes, `last-run.log` in its data folder says where, and the next start
+offers to copy it.
 
 ## Licence
 
